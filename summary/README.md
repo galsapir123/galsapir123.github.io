@@ -1,6 +1,6 @@
 # יומן צילומי נכסים — סיכום חודשי
 
-עמוד עצמאי בעברית וב־RTL, בכתובת https://www.liorsapir.site/mondo/.
+עמוד עצמאי בעברית וב־RTL, בכתובת https://www.liorsapir.site/summary/.
 HTML, CSS ו־JavaScript רגילים. אין התקנה, תהליך build או תלויות חיצוניות.
 
 ## שימוש
@@ -42,9 +42,11 @@ HTML, CSS ו־JavaScript רגילים. אין התקנה, תהליך build או 
 מריצים משורש המאגר:
 
 ```sh
-node --test mondo/tests/model.test.mjs
-node --check mondo/app.js
-node --check mondo/report.js
+node --test summary/tests/model.test.mjs
+node --check summary/app.js
+node --check summary/report.js
 ```
 
-GitHub Pages של הדומיין משתמש בענף `gh-pages`, בתיקיית השורש. מפרסמים את תיקיית `mondo/` בענף הזה, בלי לשנות את `CNAME`, האתר הראשי או תיקיות אחרות. להגדרת תצוגה מקומית מספיק שרת קבצים סטטיים שמשרת את שורש המאגר. אין צורך ב־npm.
+GitHub Pages של הדומיין משתמש בענף `gh-pages`, בתיקיית השורש. מפרסמים את תיקיית `summary/` בענף הזה, בלי לשנות את `CNAME`, האתר הראשי או תיקיות אחרות. להגדרת תצוגה מקומית מספיק שרת קבצים סטטיים שמשרת את שורש המאגר. אין צורך ב־npm.
+
+הכתובת הישנה `/mondo/` מפנה ל־`/summary/`. השמירה ממשיכה להשתמש באותו מפתח ובאותו דומיין, ולכן מעבר הכתובת אינו משנה את הרשומות הקיימות.
