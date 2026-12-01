@@ -1,5 +1,5 @@
-import { STORAGE_KEY, MAX_RECORDS, todayISO, validDate, shiftMonth, monthName, displayDate, money, parsePrice, validateRecords, decodeBackup, monthRecords, total, csvFor, shootLabel, propertyLabel } from './model.js';
-import { createReport } from './report.js';
+import { STORAGE_KEY, MAX_RECORDS, todayISO, validDate, shiftMonth, monthName, displayDate, money, parsePrice, validateRecords, decodeBackup, monthRecords, total, csvFor, shootLabel, propertyLabel } from './model.js?v=2';
+import { createReport } from './report.js?v=2';
 
 const $ = id => document.getElementById(id);
 let records = [];
@@ -11,6 +11,8 @@ let readOnly = false;
 let reportFiles = [];
 let reportURLs = [];
 let reportGeneration = 0;
+let reportContext = null;
+let reportRecipient = '';
 let toastTimer;
 
 function notify(message) {
@@ -172,18 +174,34 @@ function clearReport() {
   $('share-report').disabled = true;
 }
 
-async function openReport() {
+function openReport() {
   clearReport();
-  const generation = reportGeneration;
   const month = selectedMonth;
   const monthly = monthRecords(records, month);
+  reportContext = { month, monthly };
+  $('report-title').textContent = 'הכנת סיכום לשיתוף';
   $('report-description').textContent = `${monthName(month)} · ${shootLabel(monthly.length)} · ${money(total(monthly))}`;
-  $('report-preview').textContent = 'מכינים את תמונת הסיכום…';
+  $('report-preview').textContent = 'בחר למי הסיכום מיועד ולחץ על ״הכנת התמונה״.';
+  $('share-help').textContent = 'לאחר הכנת התמונה אפשר לשתף אותה או להוריד אותה.';
   $('report-dialog').showModal();
+  $('report-recipient').focus();
+}
+
+async function generateReport(event) {
+  event.preventDefault();
+  if (!reportContext) return;
+  clearReport();
+  const generation = reportGeneration;
+  const { month, monthly } = reportContext;
+  reportRecipient = $('report-recipient').value.trim().replace(/\s+/g, ' ');
+  $('report-title').textContent = 'מכינים את הסיכום…';
+  $('report-preview').textContent = 'מכינים את תמונת הסיכום…';
+  $('share-help').textContent = 'התמונה תהיה מוכנה בעוד רגע.';
   try {
-    const files = await createReport(monthly, month);
+    const files = await createReport(monthly, month, reportRecipient);
     if (generation !== reportGeneration) return;
     reportFiles = files;
+    $('report-title').textContent = 'הסיכום שלך מוכן לשיתוף';
     $('report-preview').replaceChildren();
     files.forEach((file, index) => {
       const url = URL.createObjectURL(file); reportURLs.push(url);
@@ -243,20 +261,28 @@ $('shoot-rows').addEventListener('click', async event => {
 });
 $('confirm-cancel').addEventListener('click', () => $('confirm-dialog').close('cancel'));
 $('confirm-ok').addEventListener('click', () => $('confirm-dialog').close('ok'));
-$('csv-export').addEventListener('click', () => download(new Blob([csvFor(monthRecords(records, selectedMonth))], { type: 'text/csv;charset=utf-8' }), `mondo-${selectedMonth}.csv`));
+$('csv-export').addEventListener('click', () => download(new Blob([csvFor(monthRecords(records, selectedMonth))], { type: 'text/csv;charset=utf-8' }), `shoots-${selectedMonth}.csv`));
 $('report-export').addEventListener('click', openReport);
+$('report-form').addEventListener('submit', generateReport);
+$('report-recipient').addEventListener('input', () => {
+  // Invalidate the previous image immediately when its recipient is changed.
+  clearReport();
+  $('report-title').textContent = 'הכנת סיכום לשיתוף';
+  $('report-preview').textContent = 'לחץ על ״הכנת התמונה״ כדי לעדכן את השם בסיכום.';
+  $('share-help').textContent = 'אפשר לשנות את שם הלקוח או להשאיר את השדה ריק.';
+});
 $('close-report').addEventListener('click', () => $('report-dialog').close());
-$('report-dialog').addEventListener('close', clearReport);
+$('report-dialog').addEventListener('close', () => { clearReport(); reportContext = null; });
 $('share-report').addEventListener('click', async () => {
   // Files are prepared before the click so native sharing keeps its user activation.
   if (!reportFiles.length) return;
-  try { await navigator.share({ files: reportFiles, title: 'מונדו נדל״ן — סיכום צילומים' }); }
+  try { await navigator.share({ files: reportFiles, title: reportRecipient ? `סיכום צילומים — ${reportRecipient}` : 'סיכום צילומים' }); }
   catch (error) { if (error.name !== 'AbortError') notify('השיתוף לא הושלם. אפשר להוריד את התמונה ולצרף אותה בוואטסאפ.'); }
 });
 $('backup-export').addEventListener('click', () => {
   try {
     const current = readRecords();
-    download(new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), records: current }, null, 2)], { type: 'application/json' }), `mondo-backup-${todayISO()}.json`);
+    download(new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), records: current }, null, 2)], { type: 'application/json' }), `shoots-backup-${todayISO()}.json`);
     notify('קובץ הגיבוי כולל את כל החודשים');
   } catch (error) { notify('הורדת הגיבוי נכשלה: ' + error.message); }
 });
@@ -286,6 +312,6 @@ setInterval(refreshDate, 30000);
 try {
   records = readRecords();
   // Test write access without altering the actual journal.
-  const probe = 'mondo-storage-probe'; localStorage.setItem(probe, '1'); localStorage.removeItem(probe);
+  const probe = 'shoots-storage-probe'; localStorage.setItem(probe, '1'); localStorage.removeItem(probe);
 } catch (error) { storageFailure(error); }
 refreshDate(); updateDateHint(); render();

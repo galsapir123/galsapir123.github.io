@@ -1,4 +1,5 @@
 // Data and date helpers. Prices are stored as integer agorot to avoid rounding errors.
+// Retain the original key so existing journals remain available after rebranding.
 export const STORAGE_KEY = 'mondo-shoots-v1';
 export const MAX_RECORDS = 10000;
 export const MAX_PRICE = 1000000;
@@ -61,7 +62,7 @@ export function validateRecords(records) {
 
 export function decodeBackup(text) {
   const data = JSON.parse(text);
-  if (!data || data.version !== 1 || !Array.isArray(data.records)) throw new Error('זה אינו קובץ גיבוי נתמך של מונדו.');
+  if (!data || data.version !== 1 || !Array.isArray(data.records)) throw new Error('זה אינו קובץ גיבוי נתמך של יומן הצילומים.');
   return validateRecords(data.records);
 }
 

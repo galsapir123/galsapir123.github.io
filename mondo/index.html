@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#073f31">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="description" content="יומן צילומי נכסים למונדו נדל״ן — מעקב חודשי ושיתוף סיכום לתשלום.">
+    <meta name="description" content="יומן צילומי נכסים — מעקב חודשי ושיתוף סיכום לתשלום לכל לקוח.">
     <title>
-      מונדו נדל״ן | יומן צילומים
+      יומן צילומים | סיכום חודשי
     </title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="preload" href="../photography/assets/heebo.ttf" as="font" type="font/ttf" crossorigin>
-    <link rel="stylesheet" href="styles.css">
-    <script type="module" src="app.js">
+    <link rel="stylesheet" href="styles.css?v=2">
+    <script type="module" src="app.js?v=2">
     </script>
   </head>
   <body>
@@ -62,15 +62,15 @@
     </svg>
     <header class="topbar">
       <div class="topbar-inner">
-        <a class="brand" href="./" aria-label="מונדו נדל״ן — יומן צילומים">
+        <a class="brand" href="./" aria-label="יומן צילומי נכסים">
           <span class="brand-name">
-            מונדו נדל״ן
+            יומן צילומים
             <span class="brand-accent">
               /
             </span>
           </span>
           <span class="brand-subtitle">
-            יומן צילומי נכסים
+            צילום נכסים · סיכום חודשי
           </span>
         </a>
         <div class="save-status" id="save-status">
@@ -92,9 +92,6 @@
           <h1>
             סיכום צילומים חודשי
           </h1>
-          <p>
-            כל הצילומים של מונדו, במקום אחד.
-          </p>
         </div>
         <div class="today-label">
           <svg>
@@ -341,7 +338,7 @@
       <div class="dialog-heading">
         <div>
           <h2 id="report-title">
-            הסיכום שלך מוכן לשיתוף
+            הכנת סיכום לשיתוף
           </h2>
           <p id="report-description">
             תמונת סיכום עם כל צילומי החודש.
@@ -353,6 +350,14 @@
           </svg>
         </button>
       </div>
+      <form id="report-form" class="report-form">
+        <label for="report-recipient">למי הסיכום מיועד?</label>
+        <div class="recipient-controls">
+          <input id="report-recipient" name="recipient" type="text" maxlength="80" placeholder="שם הלקוח או העסק" aria-describedby="recipient-hint">
+          <button type="submit" class="button primary">הכנת התמונה</button>
+        </div>
+        <p id="recipient-hint">השם יופיע בראש התמונה. אפשר להשאיר ריק. הסיכום כולל את כל צילומי החודש הנבחר.</p>
+      </form>
       <div id="report-preview" class="report-preview" aria-live="polite">
       </div>
       <div class="report-bottom">

@@ -1,4 +1,4 @@
-import { displayDate, money, monthName, total, todayISO, shootLabel } from './model.js';
+import { displayDate, money, monthName, total, todayISO, shootLabel } from './model.js?v=2';
 
 const PAGE_SIZE = 20;
 const WIDTH = 1200;
@@ -33,7 +33,7 @@ function roundBox(ctx, x, y, w, h, color, radius = 18) {
   ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.fill();
 }
 
-async function renderPage(records, allRecords, month, pageIndex, pageCount) {
+async function renderPage(records, allRecords, month, recipient, pageIndex, pageCount) {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   let ctx = canvas.getContext('2d');
@@ -45,8 +45,16 @@ async function renderPage(records, allRecords, month, pageIndex, pageCount) {
   canvas.height = 785 + rows.reduce((sum, row) => sum + row.height, 0);
   ctx = canvas.getContext('2d');
   ctx.fillStyle = '#faf8f2'; ctx.fillRect(0, 0, WIDTH, canvas.height);
-  setText(ctx, 49, 800); ctx.fillText('מונדו נדל״ן', WIDTH - 66, 79);
-  setText(ctx, 25, 400, colors.muted); ctx.fillText('סיכום צילומי נכסים', WIDTH - 66, 128);
+  if (recipient) {
+    let fontSize = 42;
+    setText(ctx, fontSize, 800);
+    while (ctx.measureText(`לכבוד ${recipient}`).width > 720 && fontSize > 22) setText(ctx, --fontSize, 800);
+    const lines = wrapAddress(ctx, `לכבוד ${recipient}`, 720);
+    lines.forEach((line, index) => ctx.fillText(line, WIDTH - 66, (lines.length === 1 ? 79 : 45) + index * 34));
+    setText(ctx, 23, 400, colors.muted); ctx.fillText('סיכום צילומי נכסים', WIDTH - 66, lines.length > 2 ? 145 : 128);
+  } else {
+    setText(ctx, 49, 800); ctx.fillText('סיכום צילומי נכסים', WIDTH - 66, 87);
+  }
   setText(ctx, 22, 400, colors.muted, 'left'); ctx.fillText(`הופק ב־${displayDate(todayISO())}`, 65, 87);
   rule(ctx, 165, colors.gold);
   setText(ctx, 44, 800); ctx.fillText(`סיכום חודש ${monthName(month)}`, WIDTH - 65, 224);
@@ -74,17 +82,17 @@ async function renderPage(records, allRecords, month, pageIndex, pageCount) {
   setText(ctx, 24, 500, colors.ink, 'center'); ctx.fillText('תודה על שיתוף הפעולה', WIDTH / 2, y + 119);
   setText(ctx, 18, 400, colors.muted, 'center'); ctx.fillText(`סיכום עבודה בלבד · אינו חשבונית מס${pageCount > 1 ? ` · עמוד ${pageIndex + 1} מתוך ${pageCount}` : ''}`, WIDTH / 2, y + 159);
   const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('יצירת התמונה נכשלה.')), 'image/png'));
-  return new File([blob], `mondo-${month}${pageCount > 1 ? `-${pageIndex + 1}` : ''}.png`, { type: 'image/png' });
+  return new File([blob], `shoots-${month}${pageCount > 1 ? `-${pageIndex + 1}` : ''}.png`, { type: 'image/png' });
 }
 
-export async function createReport(records, month) {
+export async function createReport(records, month, recipient = '') {
   // Wait for the locally hosted Hebrew font before drawing Hebrew onto the canvas.
   await document.fonts.load('500 28px Heebo');
   await document.fonts.ready;
   const pageCount = Math.ceil(records.length / PAGE_SIZE);
   const files = [];
   for (let index = 0; index < pageCount; index++) {
-    files.push(await renderPage(records.slice(index * PAGE_SIZE, (index + 1) * PAGE_SIZE), records, month, index, pageCount));
+    files.push(await renderPage(records.slice(index * PAGE_SIZE, (index + 1) * PAGE_SIZE), records, month, recipient, index, pageCount));
   }
   return files;
 }

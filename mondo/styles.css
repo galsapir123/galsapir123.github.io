@@ -790,6 +790,23 @@ dialog::backdrop {
   overflow:auto;
   text-align:center;
 }
+.report-form {
+  margin-bottom: 18px;
+}
+.report-form > label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: .9rem;
+  font-weight: 600;
+}
+.recipient-controls {
+  display: flex;
+  gap: 10px;
+}
+.report-form p {
+  margin-top: 8px;
+  font-size: .8rem;
+}
 
 .report-preview img {
   display:block;
@@ -1127,6 +1144,9 @@ dialog::backdrop {
   }
   .report-preview {
     padding:8px;
+  }
+  .recipient-controls {
+    flex-direction: column;
   }
   .toast {
     bottom:16px;
