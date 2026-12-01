@@ -56,7 +56,14 @@ export function validateRecords(records) {
       throw new Error('נמצאה רשומה לא תקינה. הנתונים הקיימים לא שונו.');
     }
     ids.add(record.id);
-    return { id: record.id, date: record.date, address: record.address.trim(), agorot: record.agorot };
+    const clean = { id: record.id, date: record.date, address: record.address.trim(), agorot: record.agorot };
+    if (record.customerId !== undefined) {
+      if (typeof record.customerId !== 'string' || !record.customerId || record.customerId.length > 100) {
+        throw new Error('שיוך הלקוח בצילום אינו תקין.');
+      }
+      clean.customerId = record.customerId;
+    }
+    return clean;
   });
 }
 
@@ -66,8 +73,8 @@ export function decodeBackup(text) {
   return validateRecords(data.records);
 }
 
-export function monthRecords(records, month) {
-  return records.filter(record => record.date.slice(0, 7) === month)
+export function monthRecords(records, month, customerId) {
+  return records.filter(record => record.date.slice(0, 7) === month && (customerId === undefined || record.customerId === customerId))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 

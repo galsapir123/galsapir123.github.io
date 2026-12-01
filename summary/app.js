@@ -1,8 +1,14 @@
-import { STORAGE_KEY, MAX_RECORDS, todayISO, validDate, shiftMonth, monthName, displayDate, money, parsePrice, validateRecords, decodeBackup, monthRecords, total, csvFor, shootLabel, propertyLabel } from './model.js?v=2';
-import { createReport } from './report.js?v=2';
+import { STORAGE_KEY, MAX_RECORDS, todayISO, validDate, shiftMonth, monthName, displayDate, money, parsePrice, monthRecords, total, csvFor, shootLabel, propertyLabel } from './model.js?v=3';
+import { emptyJournal, decodeJournal, validateJournal, mergeJournals, customerName, normalizedName, MAX_CUSTOMERS, filenameLabel } from './journal.js?v=3';
+import { createReport } from './report.js?v=3';
 
 const $ = id => document.getElementById(id);
 let records = [];
+let customers = emptyJournal().customers;
+let selectedCustomer = customers[0].id;
+let customerDialogId = null;
+let lastCommitError = '';
+const CUSTOMER_PREFERENCE = 'shoots-active-customer';
 let selectedMonth = todayISO().slice(0, 7);
 let lastToday = todayISO();
 let editingId = null;
@@ -22,9 +28,23 @@ function notify(message) {
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4500);
 }
 
-function readRecords() {
+function readJournal() {
   const raw = localStorage.getItem(STORAGE_KEY);
-  return raw === null ? [] : decodeBackup(raw);
+  return raw === null ? emptyJournal() : decodeJournal(raw);
+}
+
+function applyJournal(journal) {
+  records = journal.records;
+  customers = journal.customers;
+  if (!customers.some(customer => customer.id === selectedCustomer)) selectedCustomer = customers[0].id;
+}
+
+function activeCustomer() {
+  return customers.find(customer => customer.id === selectedCustomer);
+}
+
+function selectedRecords() {
+  return monthRecords(records, selectedMonth, selectedCustomer);
 }
 
 function storageFailure(error) {
@@ -34,19 +54,23 @@ function storageFailure(error) {
   $('save-status').lastElementChild.textContent = 'השמירה אינה זמינה';
   $('submit-shoot').disabled = true;
   $('backup-import').disabled = true;
+  $('add-customer').disabled = true;
+  $('rename-customer').disabled = true;
 }
 
 // Re-read before each write so another open tab's changes are preserved.
 function commit(transform) {
   if (readOnly) return false;
+  lastCommitError = '';
   try {
-    const next = validateRecords(transform(readRecords()));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, records: next }));
-    records = next;
+    const next = validateJournal(transform(readJournal()));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    applyJournal(next);
     render();
     return true;
   } catch (error) {
-    notify(error.name === 'QuotaExceededError' ? 'אין מספיק מקום לשמירה. הורד גיבוי ופנה מקום בדפדפן. הצילום לא נשמר.' : error.message);
+    lastCommitError = error.name === 'QuotaExceededError' ? 'אין מספיק מקום לשמירה. הורד גיבוי ופנה מקום בדפדפן. השינויים לא נשמרו.' : error.message;
+    notify(lastCommitError);
     return false;
   }
 }
@@ -65,7 +89,8 @@ function iconButton(icon, label, action, id) {
 }
 
 function render() {
-  const monthly = monthRecords(records, selectedMonth);
+  const monthly = selectedRecords();
+  renderCustomers();
   const query = $('address-search').value.trim().toLocaleLowerCase('he-IL');
   const shown = monthly.filter(record => record.address.toLocaleLowerCase('he-IL').includes(query));
   $('month-label').textContent = monthName(selectedMonth);
@@ -76,7 +101,7 @@ function render() {
   $('shoot-count').textContent = monthly.length;
   $('total-amount').textContent = money(total(monthly));
   $('table-total').textContent = money(total(monthly));
-  $('table-title').textContent = `צילומי ${monthName(selectedMonth)}`;
+  $('table-title').textContent = `${activeCustomer().name} · ${monthName(selectedMonth)}`;
   $('table-count').textContent = propertyLabel(monthly.length);
   $('csv-export').disabled = monthly.length === 0;
   $('report-export').disabled = monthly.length === 0;
@@ -96,10 +121,59 @@ function render() {
   $('shoot-rows').replaceChildren(fragment);
   $('empty-state').hidden = shown.length > 0;
   $('empty-state').querySelector('h3').textContent = query ? 'לא נמצאו צילומים לכתובת הזו' : 'חודש חדש, צילומים חדשים';
-  $('empty-state').querySelector('p').textContent = query ? 'נסה כתובת אחרת או נקה את החיפוש.' : 'הוסף את הצילום הראשון והסיכום יתעדכן כאן.';
+  $('empty-state').querySelector('p').textContent = query ? 'נסה כתובת אחרת או נקה את החיפוש.' : `הוסף צילום עבור ${activeCustomer().name} והסיכום יתעדכן כאן.`;
   $('focus-address').hidden = Boolean(query);
   $('search-note').hidden = !query;
-  $('search-note').textContent = `מוצגים ${shown.length} מתוך ${monthly.length} צילומים. הסכום והייצוא כוללים את כל החודש.`;
+  $('search-note').textContent = `מוצגים ${shown.length} מתוך ${monthly.length} צילומים. הסכום והייצוא כוללים את כל צילומי הלקוח בחודש הזה.`;
+}
+
+function renderCustomers() {
+  const tabs = document.createDocumentFragment();
+  customers.forEach((customer, index) => {
+    const selected = customer.id === selectedCustomer;
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'customer-tab';
+    tab.id = `customer-tab-${index}`;
+    tab.dataset.customerId = customer.id;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', String(selected));
+    tab.setAttribute('aria-controls', 'customer-workspace');
+    tab.tabIndex = selected ? 0 : -1;
+    const name = document.createElement('span'); name.textContent = customer.name;
+    const count = document.createElement('span'); count.className = 'customer-tab-count';
+    count.textContent = monthRecords(records, selectedMonth, customer.id).length;
+    count.setAttribute('aria-hidden', 'true');
+    tab.append(name, count); tabs.append(tab);
+    if (selected) $('customer-workspace').setAttribute('aria-labelledby', tab.id);
+  });
+  $('customer-tabs').replaceChildren(tabs);
+  $('customer-context').textContent = `מציג צילומים עבור ${activeCustomer().name}`;
+  if (!editingId) $('form-tag').textContent = `עבור ${activeCustomer().name}`;
+  $('add-customer').disabled = readOnly || customers.length >= MAX_CUSTOMERS;
+}
+
+function selectCustomer(id) {
+  if (!customers.some(customer => customer.id === id)) return;
+  if (selectedCustomer !== id) {
+    selectedCustomer = id;
+    resetForm();
+    $('shoot-price').value = '';
+    $('address-search').value = '';
+  }
+  try { localStorage.setItem(CUSTOMER_PREFERENCE, id); } catch { /* Selecting a tab can still work without saving the preference. */ }
+  render();
+}
+
+function openCustomerDialog(rename = false) {
+  if (readOnly) return;
+  customerDialogId = rename ? selectedCustomer : null;
+  $('customer-dialog-title').textContent = rename ? 'שינוי שם הלקוח' : 'לקוח חדש';
+  $('customer-name').value = rename ? activeCustomer().name : '';
+  $('customer-error').hidden = true;
+  $('customer-dialog').showModal();
+  $('customer-name').focus();
+  $('customer-name').select();
 }
 
 function changeMonth(month) {
@@ -130,9 +204,10 @@ function resetForm() {
   $('shoot-form').reset();
   $('shoot-price').value = lastPrice;
   editingId = null; automaticDate = true;
-  $('form-title').textContent = 'הוספת צילום'; $('form-tag').textContent = 'צילום חדש';
+  $('form-title').textContent = 'הוספת צילום'; $('form-tag').textContent = `עבור ${activeCustomer().name}`;
   $('submit-shoot').querySelector('span').textContent = 'הוסף צילום';
   $('cancel-edit').hidden = true;
+  $('edit-customer-field').hidden = true;
   refreshDate(); updateDateHint();
 }
 
@@ -144,6 +219,12 @@ function editRecord(record) {
   $('form-title').textContent = 'עריכת צילום'; $('form-tag').textContent = 'מצב עריכה';
   $('submit-shoot').querySelector('span').textContent = 'שמירת שינויים';
   $('cancel-edit').hidden = false;
+  $('edit-customer').replaceChildren(...customers.map(customer => {
+    const option = document.createElement('option'); option.value = customer.id; option.textContent = customer.name;
+    return option;
+  }));
+  $('edit-customer').value = record.customerId;
+  $('edit-customer-field').hidden = false;
   updateDateHint(); $('shoot-address').focus();
   $('shoot-form').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
 }
@@ -177,10 +258,11 @@ function clearReport() {
 function openReport() {
   clearReport();
   const month = selectedMonth;
-  const monthly = monthRecords(records, month);
+  const monthly = selectedRecords();
   reportContext = { month, monthly };
   $('report-title').textContent = 'הכנת סיכום לשיתוף';
-  $('report-description').textContent = `${monthName(month)} · ${shootLabel(monthly.length)} · ${money(total(monthly))}`;
+  $('report-description').textContent = `${activeCustomer().name} · ${monthName(month)} · ${shootLabel(monthly.length)} · ${money(total(monthly))}`;
+  $('report-recipient').value = activeCustomer().name;
   $('report-preview').textContent = 'בחר למי הסיכום מיועד ולחץ על ״הכנת התמונה״.';
   $('share-help').textContent = 'לאחר הכנת התמונה אפשר לשתף אותה או להוריד אותה.';
   $('report-dialog').showModal();
@@ -229,15 +311,64 @@ $('shoot-form').addEventListener('submit', event => {
   if (!address || !validDate(date)) { notify('יש להזין כתובת ותאריך תקינים.'); return; }
   try {
     const id = editingId || crypto.randomUUID();
-    const record = { id, address, date, agorot: parsePrice($('shoot-price').value) };
+    const customerId = editingId ? $('edit-customer').value : selectedCustomer;
+    const record = { id, address, date, agorot: parsePrice($('shoot-price').value), customerId };
     const wasEditing = Boolean(editingId);
-    const saved = commit(existing => {
+    const saved = commit(journal => {
+      const existing = journal.records;
       if (wasEditing && !existing.some(item => item.id === id)) throw new Error('הצילום נמחק בחלון אחר. אפשר להוסיף אותו כצילום חדש לאחר ביטול העריכה.');
       if (!wasEditing && existing.length >= MAX_RECORDS) throw new Error('הגעת למספר הרשומות המרבי. הורד גיבוי לפני המשך העבודה.');
-      return wasEditing ? existing.map(item => item.id === id ? record : item) : [...existing, record];
+      return { ...journal, records: wasEditing ? existing.map(item => item.id === id ? record : item) : [...existing, record] };
     });
-    if (saved) { changeMonth(date.slice(0, 7)); resetForm(); $('shoot-address').focus(); notify(wasEditing ? 'השינויים נשמרו' : 'הצילום נוסף ונשמר'); }
+    if (saved) { selectCustomer(customerId); changeMonth(date.slice(0, 7)); resetForm(); $('shoot-address').focus(); notify(wasEditing ? 'השינויים נשמרו' : 'הצילום נוסף ונשמר'); }
   } catch (error) { notify(error.message); }
+});
+
+$('add-customer').addEventListener('click', () => openCustomerDialog());
+$('rename-customer').addEventListener('click', () => openCustomerDialog(true));
+$('cancel-customer').addEventListener('click', () => $('customer-dialog').close());
+$('customer-form').addEventListener('submit', event => {
+  event.preventDefault();
+  try {
+    const name = customerName($('customer-name').value);
+    const id = customerDialogId || crypto.randomUUID();
+    const saved = commit(journal => {
+      if (journal.customers.some(customer => customer.id !== id && normalizedName(customer.name) === normalizedName(name))) {
+        throw new Error('כבר קיים לקוח בשם הזה.');
+      }
+      if (customerDialogId && !journal.customers.some(customer => customer.id === id)) throw new Error('הלקוח אינו קיים. רענן את הדף ונסה שוב.');
+      return { ...journal, customers: customerDialogId
+        ? journal.customers.map(customer => customer.id === id ? { ...customer, name } : customer)
+        : [...journal.customers, { id, name }] };
+    });
+    if (!saved) throw new Error(lastCommitError || 'לא ניתן לשמור את הלקוח כרגע.');
+    $('customer-dialog').close();
+    selectCustomer(id);
+    focusCustomerTab();
+    notify(customerDialogId ? 'שם הלקוח עודכן' : 'הלקוח נוסף. אפשר להוסיף את הצילום הראשון שלו.');
+  } catch (error) {
+    $('customer-error').textContent = error.message;
+    $('customer-error').hidden = false;
+  }
+});
+function focusCustomerTab() {
+  const tab = [...$('customer-tabs').children].find(button => button.dataset.customerId === selectedCustomer);
+  tab?.focus();
+  tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+$('customer-tabs').addEventListener('click', event => {
+  const tab = event.target.closest('[role="tab"]');
+  if (tab) { selectCustomer(tab.dataset.customerId); focusCustomerTab(); }
+});
+$('customer-tabs').addEventListener('keydown', event => {
+  const index = customers.findIndex(customer => customer.id === selectedCustomer);
+  let next;
+  if (event.key === 'ArrowLeft') next = (index + 1) % customers.length;
+  if (event.key === 'ArrowRight') next = (index - 1 + customers.length) % customers.length;
+  if (event.key === 'Home') next = 0;
+  if (event.key === 'End') next = customers.length - 1;
+  if (next === undefined) return;
+  event.preventDefault(); selectCustomer(customers[next].id); focusCustomerTab();
 });
 
 $('shoot-date').addEventListener('change', () => { automaticDate = false; updateDateHint(); });
@@ -254,14 +385,14 @@ $('shoot-rows').addEventListener('click', async event => {
   const record = records.find(item => item.id === button.dataset.id); if (!record) return;
   if (button.dataset.action === 'edit') { editRecord(record); return; }
   if (await confirmAction('למחוק את הצילום?', `${record.address} · ${displayDate(record.date)} · ${money(record.agorot)}`, 'מחיקת צילום')) {
-    if (commit(existing => existing.filter(item => item.id !== record.id))) {
+    if (commit(journal => ({ ...journal, records: journal.records.filter(item => item.id !== record.id) }))) {
       if (editingId === record.id) resetForm(); notify('הצילום נמחק');
     }
   }
 });
 $('confirm-cancel').addEventListener('click', () => $('confirm-dialog').close('cancel'));
 $('confirm-ok').addEventListener('click', () => $('confirm-dialog').close('ok'));
-$('csv-export').addEventListener('click', () => download(new Blob([csvFor(monthRecords(records, selectedMonth))], { type: 'text/csv;charset=utf-8' }), `shoots-${selectedMonth}.csv`));
+$('csv-export').addEventListener('click', () => download(new Blob([csvFor(selectedRecords())], { type: 'text/csv;charset=utf-8' }), `shoots-${filenameLabel(activeCustomer().name)}-${selectedMonth}.csv`));
 $('report-export').addEventListener('click', openReport);
 $('report-form').addEventListener('submit', generateReport);
 $('report-recipient').addEventListener('input', () => {
@@ -281,9 +412,9 @@ $('share-report').addEventListener('click', async () => {
 });
 $('backup-export').addEventListener('click', () => {
   try {
-    const current = readRecords();
-    download(new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), records: current }, null, 2)], { type: 'application/json' }), `shoots-backup-${todayISO()}.json`);
-    notify('קובץ הגיבוי כולל את כל החודשים');
+    const current = readJournal();
+    download(new Blob([JSON.stringify({ ...current, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' }), `shoots-backup-${todayISO()}.json`);
+    notify('קובץ הגיבוי כולל את כל הלקוחות וכל החודשים');
   } catch (error) { notify('הורדת הגיבוי נכשלה: ' + error.message); }
 });
 $('backup-import').addEventListener('click', () => $('backup-file').click());
@@ -291,26 +422,28 @@ $('backup-file').addEventListener('change', async event => {
   const file = event.target.files[0]; event.target.value = ''; if (!file) return;
   try {
     if (file.size > 10 * 1024 * 1024) throw new Error('קובץ הגיבוי גדול מדי.');
-    const imported = decodeBackup(await file.text());
-    if (!await confirmAction('לשחזר את הגיבוי?', `הקובץ מכיל ${imported.length} צילומים. צילומים חדשים יתווספו לכל החודשים; צילומים שכבר קיימים יישארו כפי שהם.`, 'שחזור הגיבוי')) return;
+    const imported = decodeJournal(await file.text());
+    if (!await confirmAction('לשחזר את הגיבוי?', `הקובץ מכיל ${imported.customers.length} לקוחות ו־${imported.records.length} צילומים. לקוחות עם אותו שם יאוחדו; צילומים שכבר קיימים יישארו כפי שהם.`, 'שחזור הגיבוי')) return;
     let added = 0;
-    if (commit(existing => {
-      const ids = new Set(existing.map(item => item.id));
-      const fresh = imported.filter(item => !ids.has(item.id)); added = fresh.length;
-      return [...existing, ...fresh];
+    if (commit(current => {
+      const next = mergeJournals(current, imported);
+      added = next.records.length - current.records.length;
+      return next;
     })) notify(`נוספו ${added} צילומים מהגיבוי`);
   } catch (error) { notify('לא ניתן לשחזר את הקובץ: ' + error.message); }
 });
 window.addEventListener('storage', event => {
   if (event.key !== STORAGE_KEY && event.key !== null) return;
-  try { records = readRecords(); render(); } catch (error) { storageFailure(error); render(); }
+  try { applyJournal(readJournal()); render(); } catch (error) { storageFailure(error); render(); }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDate(); });
 window.addEventListener('focus', refreshDate);
 setInterval(refreshDate, 30000);
 
 try {
-  records = readRecords();
+  applyJournal(readJournal());
+  const preference = localStorage.getItem(CUSTOMER_PREFERENCE);
+  if (customers.some(customer => customer.id === preference)) selectedCustomer = preference;
   // Test write access without altering the actual journal.
   const probe = 'shoots-storage-probe'; localStorage.setItem(probe, '1'); localStorage.removeItem(probe);
 } catch (error) { storageFailure(error); }

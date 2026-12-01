@@ -11,8 +11,8 @@
     </title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="preload" href="../photography/assets/heebo.ttf" as="font" type="font/ttf" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=2">
-    <script type="module" src="app.js?v=2">
+    <link rel="stylesheet" href="styles.css?v=3">
+    <script type="module" src="app.js?v=3">
     </script>
   </head>
   <body>
@@ -103,6 +103,15 @@
       </div>
       <div id="storage-error" class="error-banner" role="alert" hidden>
       </div>
+      <section class="customer-panel" aria-labelledby="customers-title">
+        <div class="customer-heading">
+          <h2 id="customers-title">הלקוחות שלי</h2>
+          <button id="add-customer" class="button secondary"><svg aria-hidden="true"><use href="#i-plus"/></svg>לקוח חדש</button>
+        </div>
+        <div id="customer-tabs" class="customer-tabs" role="tablist" aria-label="בחירת לקוח"></div>
+        <div class="customer-context"><span id="customer-context"></span><button id="rename-customer" class="text-button">שינוי שם הלקוח</button></div>
+      </section>
+      <div id="customer-workspace" role="tabpanel" tabindex="0">
       <section class="toolbar" aria-label="בחירת חודש וייצוא">
         <div class="month-controls">
           <div class="month-switcher">
@@ -227,6 +236,7 @@
             </button>
           </div>
           <div class="form-footer">
+            <label id="edit-customer-field" class="edit-customer-field" hidden>לקוח<select id="edit-customer" aria-label="שיוך הצילום ללקוח"></select></label>
             <span id="date-hint">
               התאריך מתעדכן אוטומטית. אפשר לשנות אותו.
             </span>
@@ -309,6 +319,7 @@
         <p id="search-note" class="search-note" hidden>
         </p>
       </section>
+      </div>
       <footer class="page-footer">
         <div>
           <strong>
@@ -356,7 +367,7 @@
           <input id="report-recipient" name="recipient" type="text" maxlength="80" placeholder="שם הלקוח או העסק" aria-describedby="recipient-hint">
           <button type="submit" class="button primary">הכנת התמונה</button>
         </div>
-        <p id="recipient-hint">השם יופיע בראש התמונה. אפשר להשאיר ריק. הסיכום כולל את כל צילומי החודש הנבחר.</p>
+        <p id="recipient-hint">השם יופיע בראש התמונה. אפשר לשנות אותו או להשאיר ריק. הסיכום כולל רק את צילומי הלקוח והחודש שנבחרו.</p>
       </form>
       <div id="report-preview" class="report-preview" aria-live="polite">
       </div>
@@ -373,6 +384,15 @@
         <div id="report-downloads" class="report-downloads">
         </div>
       </div>
+    </dialog>
+    <dialog id="customer-dialog" class="confirm-dialog" aria-labelledby="customer-dialog-title">
+      <form id="customer-form">
+        <h2 id="customer-dialog-title">לקוח חדש</h2>
+        <label class="customer-name-field" for="customer-name">שם הלקוח או העסק</label>
+        <input id="customer-name" name="customer-name" type="text" maxlength="80" required autocomplete="off" placeholder="למשל: עמיר">
+        <p id="customer-error" class="customer-error" role="alert" hidden></p>
+        <div class="confirm-actions"><button id="cancel-customer" class="button secondary" type="button">ביטול</button><button class="button primary" type="submit">שמירת לקוח</button></div>
+      </form>
     </dialog>
     <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
       <h2 id="confirm-title">

@@ -1,4 +1,5 @@
-import { displayDate, money, monthName, total, todayISO, shootLabel } from './model.js?v=2';
+import { displayDate, money, monthName, total, todayISO, shootLabel } from './model.js?v=3';
+import { filenameLabel } from './journal.js?v=3';
 
 const PAGE_SIZE = 20;
 const WIDTH = 1200;
@@ -82,7 +83,7 @@ async function renderPage(records, allRecords, month, recipient, pageIndex, page
   setText(ctx, 24, 500, colors.ink, 'center'); ctx.fillText('תודה על שיתוף הפעולה', WIDTH / 2, y + 119);
   setText(ctx, 18, 400, colors.muted, 'center'); ctx.fillText(`סיכום עבודה בלבד · אינו חשבונית מס${pageCount > 1 ? ` · עמוד ${pageIndex + 1} מתוך ${pageCount}` : ''}`, WIDTH / 2, y + 159);
   const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('יצירת התמונה נכשלה.')), 'image/png'));
-  return new File([blob], `shoots-${month}${pageCount > 1 ? `-${pageIndex + 1}` : ''}.png`, { type: 'image/png' });
+  return new File([blob], `shoots-${recipient ? filenameLabel(recipient) + '-' : ''}${month}${pageCount > 1 ? `-${pageIndex + 1}` : ''}.png`, { type: 'image/png' });
 }
 
 export async function createReport(records, month, recipient = '') {

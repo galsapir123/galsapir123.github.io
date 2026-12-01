@@ -345,6 +345,57 @@ p {
   gap:20px;
   margin-bottom:24px;
 }
+.customer-panel {
+  margin-bottom: 24px;
+  padding: 20px 22px 14px;
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.customer-heading, .customer-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.customer-heading h2 { font-size: 1.05rem; }
+.customer-heading .button { min-height: 40px; padding: 8px 13px; font-size: .9rem; }
+.customer-tabs {
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  padding: 16px 3px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd6c7 transparent;
+}
+.customer-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  max-width: 270px;
+  min-height: 45px;
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: white;
+  font: inherit;
+  font-size: .92rem;
+}
+.customer-tab > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.customer-tab:hover { background: #f2f5ed; }
+.customer-tab[aria-selected="true"] { background: var(--green); border-color: var(--green); color: white; font-weight: 600; }
+.customer-tab-count { min-width: 23px; padding: 1px 5px; border-radius: 5px; background: #eaf0e3; font-size: .75rem; color: #4d6d56; }
+.customer-tab[aria-selected="true"] .customer-tab-count { background: #ffffff24; color: white; }
+.customer-context { color: var(--muted); font-size: .8rem; }
+.customer-context > span { overflow-wrap: anywhere; }
+.customer-context .text-button { font-size: .78rem; flex-shrink: 0; }
+.customer-name-field { display: block; margin: 18px 0 7px; font-size: .9rem; font-weight: 500; }
+.customer-error { font-size: .9rem; color: #943d2d; }
+.edit-customer-field { display: flex; gap: 8px; align-items: center; font-size: .85rem; }
+.edit-customer-field select { max-width: 210px; padding: 6px 10px; font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 7px; background: white; }
+#customer-workspace:focus-visible { outline: 2px solid var(--gold); outline-offset: 5px; border-radius: 12px; }
 
 .stat-card {
   background:white;
@@ -1136,6 +1187,10 @@ dialog::backdrop {
   .report-dialog {
     padding:18px;
   }
+  .customer-panel { padding: 16px 14px 10px; margin-bottom: 19px; }
+  .customer-context { align-items: flex-start; }
+  .customer-context > span { font-size: .74rem; padding-top: 7px; }
+  .customer-tab { max-width: 230px; }
   .dialog-heading {
     gap:10px;
   }
